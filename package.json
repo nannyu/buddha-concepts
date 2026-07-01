@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "check": "node --check server.js && node --check public/app.js && node --check public/data/concepts.js && node --check public/data/scriptures.js && node --check public/data/figures.js && node --check scripts/check-data.js && node scripts/check-data.js",
+    "test": "npm run check"
   },
   "dependencies": {
     "express": "^4.21.0"

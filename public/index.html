@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>一花一世界 — 佛学入门科普</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
@@ -48,7 +49,8 @@
       </div>
       <div class="header-center">
         <nav class="tabs" id="main-tabs">
-          <button class="tab active" data-tab="concepts">概念</button>
+          <button class="tab active" data-tab="all">总览</button>
+          <button class="tab" data-tab="concepts">概念</button>
           <button class="tab" data-tab="scriptures">经典</button>
           <button class="tab" data-tab="figures">人物</button>
         </nav>
@@ -63,6 +65,11 @@
     <div class="search-bar">
       <input type="text" id="search-input" placeholder="搜索概念、经典、人物..." />
       <button id="search-btn" class="btn-primary">搜索</button>
+    </div>
+
+    <div class="knowledge-bar">
+      <div id="knowledge-stats" class="knowledge-stats"></div>
+      <div id="category-filters" class="category-filters"></div>
     </div>
 
     <!-- 主内容 -->

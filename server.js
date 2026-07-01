@@ -6,9 +6,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = 3721;
+const PORT = Number(process.env.PORT || 3721);
+const HOST = process.env.HOST || "127.0.0.1";
+const REQUEST_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 120000);
 
-app.use(express.json());
+app.use(express.json({ limit: "64kb" }));
 app.use(express.static(join(__dirname, "public")));
 
 // === AI 供应商配置 ===
@@ -77,6 +79,93 @@ const PROVIDERS = {
     models: [],
   },
 };
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+function validateCustomEndpoint(endpoint) {
+  const raw = String(endpoint || "").trim();
+  if (!raw) {
+    throw new Error("自定义供应商需要提供 API 地址");
+  }
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("API 地址格式不正确");
+  }
+
+  if (!["https:", "http:"].includes(url.protocol)) {
+    throw new Error("API 地址只支持 http 或 https");
+  }
+
+  if (url.username || url.password) {
+    throw new Error("API 地址不能包含用户名或密码");
+  }
+
+  if (url.protocol === "http:" && !LOCAL_HOSTS.has(url.hostname)) {
+    throw new Error("非本机自定义 API 地址必须使用 https");
+  }
+
+  return url.toString();
+}
+
+function getEndpoint(provider, providerConfig, apiEndpoint) {
+  if (provider !== "custom") return providerConfig.endpoint;
+  return validateCustomEndpoint(apiEndpoint);
+}
+
+function inferModelsUrl(endpoint) {
+  const url = new URL(endpoint);
+  const normalizedPath = url.pathname.replace(/\/+$/, "");
+  if (/\/chat\/completions$/u.test(normalizedPath)) {
+    url.pathname = normalizedPath.replace(/\/chat\/completions$/u, "/models");
+  } else {
+    url.pathname = `${normalizedPath}/models`;
+  }
+  url.search = "";
+  url.hash = "";
+  return url.toString();
+}
+
+function normalizeConcept(concept) {
+  if (!concept || typeof concept !== "object") {
+    throw new Error("概念参数格式不正确");
+  }
+
+  const name = String(concept.name || "").trim();
+  const summary = String(concept.summary || "").trim();
+  if (!name || name.length > 80) {
+    throw new Error("概念名称为空或过长");
+  }
+
+  return {
+    name,
+    summary: summary.slice(0, 500),
+  };
+}
+
+function normalizeExistingConcepts(existingConcepts) {
+  if (!Array.isArray(existingConcepts)) return [];
+  return existingConcepts.slice(0, 8).map((item) => ({
+    name: String(item?.name || "").slice(0, 80),
+    summary: String(item?.summary || "").slice(0, 240),
+  })).filter((item) => item.name);
+}
+
+function sendStreamError(res, err) {
+  const message = err?.name === "TimeoutError" || err?.name === "AbortError"
+    ? "上游请求超时，请稍后重试"
+    : err?.message || "服务器内部错误";
+
+  if (res.headersSent) {
+    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+    res.end();
+    return;
+  }
+
+  res.status(500).json({ error: message });
+}
 
 // === 构建 prompt ===
 function buildPrompt(concept, existingConcepts) {
@@ -165,14 +254,24 @@ app.post("/api/generate", async (req, res) => {
     return res.status(400).json({ error: `不支持的供应商: ${provider}` });
   }
 
-  const endpoint = provider === "custom" ? apiEndpoint : providerConfig.endpoint;
+  let endpoint;
+  let normalizedConcept;
+  let normalizedExamples;
+  try {
+    endpoint = getEndpoint(provider, providerConfig, apiEndpoint);
+    normalizedConcept = normalizeConcept(concept);
+    normalizedExamples = normalizeExistingConcepts(existingConcepts);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
   const selectedModel = model || providerConfig.defaultModel;
 
   if (!endpoint) {
     return res.status(400).json({ error: "自定义供应商需要提供 API 地址" });
   }
 
-  const { systemPrompt, userMessage } = buildPrompt(concept, existingConcepts);
+  const { systemPrompt, userMessage } = buildPrompt(normalizedConcept, normalizedExamples);
 
   // 构建请求体和 header
   let requestBody, headers;
@@ -197,6 +296,7 @@ app.post("/api/generate", async (req, res) => {
       method: "POST",
       headers,
       body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -235,7 +335,7 @@ app.post("/api/generate", async (req, res) => {
 
     res.end();
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendStreamError(res, err);
   }
 });
 
@@ -272,15 +372,11 @@ app.post("/api/models", async (req, res) => {
 
   // 构建 models 端点 URL
   let modelsUrl;
-  if (provider === "custom") {
-    if (!apiEndpoint) {
-      return res.status(400).json({ error: "自定义供应商需要 apiEndpoint" });
-    }
-    // 从 chat/completions 端点推断 /v1/models
-    modelsUrl = apiEndpoint.replace(/\/chat\/completions$/, "").replace(/\/$/, "") + "/models";
-  } else {
-    // 从已知端点推断
-    modelsUrl = providerConfig.endpoint.replace(/\/chat\/completions$/, "").replace(/\/$/, "") + "/models";
+  try {
+    const endpoint = getEndpoint(provider, providerConfig, apiEndpoint);
+    modelsUrl = inferModelsUrl(endpoint);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
   }
 
   try {
@@ -315,6 +411,6 @@ app.post("/api/models", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`🪷 佛学概念解释器已启动: http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`佛学概念解释器已启动: http://${HOST}:${PORT}`);
 });
