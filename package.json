@@ -1,0 +1,13 @@
+{
+  "name": "buddha-concepts",
+  "version": "1.0.0",
+  "description": "佛学概念比喻解释工具",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

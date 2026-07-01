@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一花一世界 — 佛学入门科普</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- API 设置弹窗 -->
+  <div id="api-modal" class="modal">
+    <div class="modal-content modal-wide">
+      <h2>设置 AI 供应商</h2>
+      <p>选择一个供应商，填入 API Key 即可生成新的概念解释</p>
+      <div class="provider-grid" id="provider-grid"></div>
+      <div id="provider-form" class="provider-form">
+        <div class="form-row">
+          <label>API Key</label>
+          <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off" />
+        </div>
+        <div class="form-row" id="endpoint-row" style="display:none">
+          <label>API 地址</label>
+          <input type="text" id="api-endpoint-input" placeholder="https://your-api.com/v1/chat/completions" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <div class="model-select-row">
+            <select id="model-select"></select>
+            <input type="text" id="model-custom" placeholder="或输入自定义模型名" style="display:none" autocomplete="off" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="api-save" class="btn-primary">保存并开始</button>
+        <button id="api-skip" class="btn-ghost">先跳过，只看预设内容</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="app" class="hidden">
+    <!-- 顶栏 -->
+    <header>
+      <div class="header-left">
+        <h1 class="logo" id="logo-btn">一花一世界</h1>
+      </div>
+      <div class="header-center">
+        <nav class="tabs" id="main-tabs">
+          <button class="tab active" data-tab="concepts">概念</button>
+          <button class="tab" data-tab="scriptures">经典</button>
+          <button class="tab" data-tab="figures">人物</button>
+        </nav>
+      </div>
+      <div class="header-right">
+        <span id="current-provider" class="provider-badge"></span>
+        <button id="settings-btn" class="icon-btn" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <!-- 搜索栏 -->
+    <div class="search-bar">
+      <input type="text" id="search-input" placeholder="搜索概念、经典、人物..." />
+      <button id="search-btn" class="btn-primary">搜索</button>
+    </div>
+
+    <!-- 主内容 -->
+    <main>
+      <!-- 列表/卡片视图 -->
+      <div id="browse-view">
+        <div id="card-grid" class="card-grid"></div>
+      </div>
+
+      <!-- 详情视图 -->
+      <div id="detail-view" class="hidden">
+        <div class="detail-back">
+          <button id="back-btn" class="btn-ghost">← 返回列表</button>
+        </div>
+        <div id="detail-body"></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
